@@ -97,7 +97,7 @@ export const wooAdapter: Adapter = {
   configFields: [
     { key: "maxPages", label: "Max pages (100 products each)", type: "number", placeholder: "50" },
     { key: "category", label: "Category ID (optional)", type: "text", placeholder: "" },
-    { key: "maxVariableProducts", label: "Max products with variants per check", type: "number", placeholder: "40", help: "Each size/colour needs its own request, so this keeps checks polite." },
+    { key: "maxVariableProducts", label: "Max products with variants per check", type: "number", placeholder: "40", help: "Sizes/colours are fetched in batches of 20 products; stores that don't support that need one request per size/colour, so this keeps checks polite." },
   ],
   async detect(url, ctx) {
     const origin = new URL(url).origin;
