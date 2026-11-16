@@ -42,6 +42,7 @@ for (let i = 1; i <= 150; i++) {
 
 let requests: string[] = [];
 let supportsVariationQuery = true;
+let failVariationParent = ""; // batched variation requests that include this parent id get a 403
 let server: http.Server;
 let base = "";
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -61,6 +62,9 @@ beforeAll(async () => {
     const perPage = Number(u.searchParams.get("per_page") ?? 10);
     const page = Number(u.searchParams.get("page") ?? 1);
     let list = products;
+    if (failVariationParent && (u.searchParams.get("parent") ?? "").split(",").includes(failVariationParent)) {
+      return res.writeHead(403).end("{}");
+    }
     if (supportsVariationQuery && u.searchParams.get("type") === "variation") {
       const parents = new Set((u.searchParams.get("parent") ?? "").split(","));
       list = variations.filter((v) => parents.has(String(v.parent)));
@@ -83,6 +87,7 @@ afterAll(async () => {
 beforeEach(() => {
   requests = [];
   supportsVariationQuery = true;
+  failVariationParent = "";
 });
 
 const singleVariationRequests = () => requests.filter((r) => /\/products\/\d+$/.test(r)).length;
@@ -121,5 +126,15 @@ describe("woocommerce store with many variable products", () => {
     expect(variable).toHaveLength(2);
     expect(variable[1].variants!.map((x) => x.title)).toEqual(["Flavor 0", "Flavor 1", "Flavor 2", "Flavor 3", "Flavor 4", "Flavor 5"]);
     expect(singleVariationRequests()).toBe(12);
+  });
+
+  it("keeps the batches already fetched when a later batched request fails", async () => {
+    failVariationParent = "1063"; // the 21st variable product: the second batch of parents fails
+    const scan = await wooAdapter.scan(`${base}/`, {}, liveContext());
+    const variable = scan.products.filter((p) => p.variants);
+    expect(variable).toHaveLength(40);
+    expect(variable.every((p) => p.variants!.length === 6)).toBe(true);
+    // Only the 20 products of the failed batch fall back to single requests (20 × 6), not all 40.
+    expect(singleVariationRequests()).toBe(120);
   });
 });

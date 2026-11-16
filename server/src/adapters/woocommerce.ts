@@ -65,9 +65,10 @@ const PARENTS_PER_REQUEST = 20;
  * Fetch the variations of many variable products with a few list requests
  * (`?type=variation&parent=1,2,3`) instead of one request per variation — a store with
  * 40 variable products × 7 sizes would otherwise need ~280 requests (minutes, and risks rate limits).
- * Returns variation data keyed by variation id; null if the store doesn't support the query.
+ * Returns variation data keyed by variation id. Stops at the first request that fails or that the
+ * store answers wrongly, keeping what earlier requests returned; the caller fetches the rest one by one.
  */
-async function fetchVariationsBatched(ctx: AdapterContext, base: string, parentIds: string[]): Promise<Map<string, any> | null> {
+async function fetchVariationsBatched(ctx: AdapterContext, base: string, parentIds: string[]): Promise<Map<string, any>> {
   const byId = new Map<string, any>();
   for (let i = 0; i < parentIds.length; i += PARENTS_PER_REQUEST) {
     const chunk = parentIds.slice(i, i + PARENTS_PER_REQUEST);
@@ -77,11 +78,11 @@ async function fetchVariationsBatched(ctx: AdapterContext, base: string, parentI
       try {
         data = await ctx.getJson(`${base}?type=variation&parent=${chunk.join(",")}&per_page=100&page=${page}`);
       } catch {
-        return null;
+        return byId;
       }
-      if (!Array.isArray(data)) return null;
+      if (!Array.isArray(data)) return byId;
       // Older Store APIs ignore these filters and return ordinary products — don't trust that.
-      if (data.some((x) => x?.type !== "variation" || !wanted.has(String(x?.parent)))) return null;
+      if (data.some((x) => x?.type !== "variation" || !wanted.has(String(x?.parent)))) return byId;
       for (const x of data) byId.set(String(x.id), x);
       if (data.length < 100) break;
     }
@@ -154,12 +155,12 @@ export const wooAdapter: Adapter = {
       }
       todo.push(snap);
     }
-    const batched = todo.length ? await fetchVariationsBatched(ctx, `${origin}${path}`, todo.map((p) => p.externalId)) : null;
+    const batched = todo.length ? await fetchVariationsBatched(ctx, `${origin}${path}`, todo.map((p) => p.externalId)) : new Map<string, any>();
     for (const snap of todo) {
       const variations: any[] = raw.get(snap.externalId).variations;
       try {
         snap.variants =
-          batched && variations.every((v) => batched.has(String(v.id)))
+          variations.every((v) => batched.has(String(v.id)))
             ? variations.map((v) => toVariant(v, batched.get(String(v.id))))
             : await fetchVariations(ctx, `${origin}${path}`, variations);
       } catch {
