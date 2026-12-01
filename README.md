@@ -87,6 +87,7 @@ npm run install-browser
 WebWatch only checks while it's running. To keep it going around the clock, run it on something that's always on (an always-on PC, a Raspberry Pi 4/5, or a NAS) with Docker:
 
 ```bash
+echo "WEBWATCH_PASSWORD=pick-a-long-password" > .env
 docker compose up -d --build     # dashboard on http://<that-machine>:8000
 ```
 
@@ -96,7 +97,7 @@ Data lives in `./data` (SQLite database and snapshots). Back it up by copying th
 
 To start it automatically with Windows instead, put a shortcut to `start-webwatch.bat` in `shell:startup` (press Win+R and type `shell:startup`).
 
-> **Security:** WebWatch listens only on `localhost` unless you set `WEBWATCH_HOST=0.0.0.0` (Docker does this). If other people can reach it, set `WEBWATCH_PASSWORD`. Without a password on `localhost`, open it as `http://localhost:8000` or `http://127.0.0.1:8000`; other host names are refused so web pages can't reach it.
+> **Security:** WebWatch listens only on `localhost` unless you set `WEBWATCH_HOST=0.0.0.0` (Docker does this). Listening on any other address requires `WEBWATCH_PASSWORD` (or `WEBWATCH_ALLOW_NO_PASSWORD=1`), or it won't start. Without a password on `localhost`, open it as `http://localhost:8000` or `http://127.0.0.1:8000`; other host names are refused so web pages can't reach it.
 
 ## Configuration
 
@@ -106,7 +107,10 @@ To start it automatically with Windows instead, put a shortcut to `start-webwatc
 | `WEBWATCH_HOST` | `127.0.0.1` | Bind address (`0.0.0.0` to allow other devices) |
 | `WEBWATCH_DATA_DIR` | `./data` | Database and snapshots folder |
 | `WEBWATCH_PASSWORD` | *(none)* | Turns on a password prompt for the dashboard (10 wrong tries locks an address out for 15 minutes) |
+| `WEBWATCH_ALLOW_NO_PASSWORD` | `0` | WebWatch refuses to start on a non-localhost address without a password; set `1` to allow it on a network only you use |
 | `WEBWATCH_TRUST_PROXY` | `0` | Number of reverse proxies in front of WebWatch (e.g. `1` behind Caddy or nginx), so it sees visitors' real addresses |
+
+`GET /healthz` answers `{"ok":true}` without a password while WebWatch and its database are working, for uptime monitors. The Docker image uses it as its health check.
 
 Everything else (intervals, politeness delay, robots.txt, retention, screenshots) is in the dashboard under **Settings**.
 

@@ -16,6 +16,8 @@ export const config = {
   webDist: path.join(ROOT_DIR, "web", "dist"),
   /** Optional dashboard password (required if you expose WebWatch beyond localhost). */
   password: process.env.WEBWATCH_PASSWORD ?? "",
+  /** Opt out of the startup refusal when listening beyond localhost without a password (trusted networks only). */
+  allowNoPassword: process.env.WEBWATCH_ALLOW_NO_PASSWORD === "1",
   /**
    * Number of reverse proxies in front of WebWatch (e.g. 1 behind Caddy), so the real client address is read
    * from X-Forwarded-For for the wrong-password lockout. 0 (default) = connected directly.

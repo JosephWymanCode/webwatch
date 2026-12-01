@@ -4,6 +4,9 @@
   "private": true,
   "description": "Self-hosted monitor for web stores: new/removed products, price history, stock changes, notifications.",
   "license": "MIT",
+  "engines": {
+    "node": ">=22.13"
+  },
   "workspaces": [
     "server",
     "web"

@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Make this check required in branch protection so nothing merges until it passes.
+  test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Type-checks the server and the dashboard, then bundles the dashboard.
+      - run: npm run build
+      - run: npm test
+      - run: npm audit --omit=dev --audit-level=high
+
+  docker:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # Without the headless browser to keep the job fast; the browser layer is a stock Playwright install.
+      - run: docker build --build-arg WITH_BROWSER=false -t webwatch:ci .
+      - name: Container starts and reports healthy
+        run: |
+          docker run -d --name ww -e WEBWATCH_PASSWORD=ci -p 8000:8000 webwatch:ci
+          for i in $(seq 1 30); do curl -fsS http://localhost:8000/healthz && exit 0; sleep 1; done
+          docker logs ww; exit 1

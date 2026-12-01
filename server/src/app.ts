@@ -7,6 +7,7 @@ import { isLoopback, registerAuth, registerHostCheck, trustHops } from "./auth.j
 import { registerRoutes } from "./api/routes.js";
 import { registerPickerRoutes } from "./api/picker.js";
 import { registerCategoryRoutes } from "./api/categories.js";
+import { getDb } from "./db/index.js";
 
 export async function buildApp() {
   const app = Fastify({
@@ -19,6 +20,16 @@ export async function buildApp() {
   // Optional password — set WEBWATCH_PASSWORD before exposing to a network.
   if (config.password) registerAuth(app, config.password);
   else if (isLoopback(config.host)) registerHostCheck(app);
+
+  // For Docker/uptime checks: no password needed, and it reports nothing but whether the database answers.
+  app.get("/healthz", async (_req, reply) => {
+    try {
+      getDb().prepare("SELECT 1").get();
+      return { ok: true };
+    } catch {
+      return reply.status(503).send({ ok: false });
+    }
+  });
 
   await registerRoutes(app);
   await registerPickerRoutes(app);
