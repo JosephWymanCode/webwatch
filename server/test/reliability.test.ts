@@ -82,6 +82,27 @@ describe("instant alerts", () => {
   });
 });
 
+describe("big alert batches", () => {
+  it("a digest with more events than SQLite allows in one query still sends and empties its queue", async () => {
+    const d = getDb();
+    const site = Number(d.prepare("INSERT INTO sites (name, url, adapter, config, enabled) VALUES ('big', 'big', 'page', '{}', 0)").run().lastInsertRowid);
+    const ch = Number(
+      d.prepare("INSERT INTO notification_channels (name, type, config, digest_minutes) VALUES ('digest', 'webhook', ?, 1)").run(JSON.stringify({ url: `${base}/hook` }))
+        .lastInsertRowid,
+    );
+    const ev = d.prepare("INSERT INTO change_events (site_id, type, title, details, at) VALUES (?, 'PAGE_CHANGED', 'n', '{}', ?)");
+    const q = d.prepare("INSERT INTO notification_queue (channel_id, event_id, queued_at) VALUES (?, ?, ?)");
+    const old = new Date(Date.now() - 3600_000).toISOString();
+    d.exec("BEGIN");
+    for (let i = 0; i < 40_000; i++) q.run(ch, Number(ev.run(site, old).lastInsertRowid), old);
+    d.exec("COMMIT");
+    const before = hooks.length;
+    await flushDigests();
+    expect(hooks.length).toBe(before + 1);
+    expect((d.prepare("SELECT COUNT(*) c FROM notification_queue WHERE channel_id = ?").get(ch) as Row).c).toBe(0);
+  });
+});
+
 describe("settings", () => {
   it("never stores 0 where it would stop checks or delete all history", () => {
     const s = updateSettings({ maxConcurrentChecks: 0, retentionDays: 0, minIntervalMinutes: -5, requestDelayMs: 0 });

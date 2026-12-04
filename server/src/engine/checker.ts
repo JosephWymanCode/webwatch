@@ -250,14 +250,16 @@ export function applyPageScan(site: SiteRow, page: NonNullable<ScanResult["page"
 }
 
 async function screenshotNewProducts(site: SiteRow, newProducts: Map<number, ProductSnapshot>, eventIds: number[]) {
-  if (!getSettings().screenshotNewProducts || !newProducts.size || !(await browserAvailable())) return;
+  if (!getSettings().screenshotNewProducts || !newProducts.size || !eventIds.length || !(await browserAvailable())) return;
   const db = getDb();
+  // This check's events were inserted together, so "id >= the first one" avoids a huge IN list.
+  const firstId = eventIds.reduce((m, id) => Math.min(m, id), Infinity);
   let n = 0;
   for (const [productId, p] of newProducts) {
     if (!p.url || n++ >= 5) break;
     const ev = db
-      .prepare(`SELECT id FROM change_events WHERE product_id = ? AND type = 'NEW' AND id IN (${eventIds.map(() => "?").join(",") || "NULL"})`)
-      .get(productId, ...eventIds) as Row | undefined;
+      .prepare("SELECT id FROM change_events WHERE product_id = ? AND type = 'NEW' AND id >= ?")
+      .get(productId, firstId) as Row | undefined;
     if (!ev) continue;
     try {
       const { screenshot } = await renderPage(p.url, { screenshot: "page" });
