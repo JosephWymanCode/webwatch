@@ -113,6 +113,38 @@ const ntfy: ChannelType = {
   },
 };
 
+const pushover: ChannelType = {
+  id: "pushover",
+  name: "Phone push (Pushover)",
+  description: "Push notifications through the Pushover app (Android/iOS). Create an application at pushover.net to get an API token.",
+  free: false,
+  fields: [
+    { key: "userKey", label: "User key", type: "text", required: true, placeholder: "uXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX" },
+    { key: "apiToken", label: "API token / application key", type: "password", required: true, placeholder: "aXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX" },
+  ],
+  async send(c, events) {
+    required(c, "userKey", "apiToken");
+    const params = new URLSearchParams({
+      token: c.apiToken,
+      user: c.userKey,
+      title: `WebWatch: ${summaryTitle(events)}`.slice(0, 250),
+      message: plainText(events).slice(0, 1024),
+    });
+    const link = events.length === 1 ? messageLink(events) : null;
+    if (link) {
+      params.set("url", link);
+      params.set("url_title", "Open");
+    }
+    const res = await fetch("https://api.pushover.net/1/messages.json", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: params,
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!res.ok) throw new Error(`Pushover HTTP ${res.status}: ${(await res.text()).slice(0,200)}`);
+  },
+};
+
 const telegram: ChannelType = {
   id: "telegram",
   name: "Telegram",
@@ -287,7 +319,7 @@ const webhook: ChannelType = {
   },
 };
 
-export const channelTypes: ChannelType[] = [browser, desktop, ntfy, discord, email, telegram, smsEmail, twilio, webhook];
+export const channelTypes: ChannelType[] = [browser, desktop, ntfy, pushover, discord, email, telegram, smsEmail, twilio, webhook];
 
 export function getChannelType(id: string): ChannelType {
   const t = channelTypes.find((x) => x.id === id);
