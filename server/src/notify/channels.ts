@@ -82,6 +82,28 @@ const discord: ChannelType = {
   },
 };
 
+const slack: ChannelType = {
+  id: "slack",
+  name: "Slack",
+  description: "Posts to a channel via an incoming webhook (Slack apps → Incoming Webhooks).",
+  free: true,
+  fields: [{ key: "webhookUrl", label: "Webhook URL", type: "password", required: true, placeholder: "https://hooks.slack.com/services/..." }],
+  async send(c, events) {
+    required(c, "webhookUrl");
+    const { shown, more } = capped(events);
+    const lines = shown.map((e) => {
+      const link = eventLink(e);
+      const t = link ? `<${link}|${esc(e.title)}>` : esc(e.title);
+      const d = eventDetail(e);
+      return `${EVENT_META[e.type].emoji} *${EVENT_META[e.type].label}:* ${t}${d ? ` — ${esc(d)}` : ""}`;
+    });
+    if (more) lines.push(`…and ${more} more`);
+    const store = events.length > 1 ? messageLink(events) : null;
+    if (store) lines.push(`<${store}|Open ${esc(events[0].siteName)}>`);
+    await post(c.webhookUrl, { text: `*${esc(summaryTitle(events))}*\n${lines.join("\n")}` });
+  },
+};
+
 const ntfy: ChannelType = {
   id: "ntfy",
   name: "Phone push (ntfy)",
@@ -287,7 +309,7 @@ const webhook: ChannelType = {
   },
 };
 
-export const channelTypes: ChannelType[] = [browser, desktop, ntfy, discord, email, telegram, smsEmail, twilio, webhook];
+export const channelTypes: ChannelType[] = [browser, desktop, ntfy, discord, slack, email, telegram, smsEmail, twilio, webhook];
 
 export function getChannelType(id: string): ChannelType {
   const t = channelTypes.find((x) => x.id === id);
