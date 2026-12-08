@@ -92,7 +92,7 @@ docker compose up -d --build     # dashboard on http://<that-machine>:8000
 
 Data lives in `./data` (SQLite database and snapshots). Back it up by copying that folder, or use **Settings → Export settings**.
 
-**No always-on machine?** Oracle Cloud's Always Free tier gives you a free Arm VM that runs WebWatch around the clock, with HTTPS and a password. See [deploy/oracle/README.md](deploy/oracle/README.md).
+**No always-on machine?** Oracle Cloud's Always Free tier gives you a free Arm VM that runs WebWatch around the clock, with HTTPS and a password. See [deploy/oracle/README.md](deploy/oracle/README.md). If you already have a server, see [docs/reverse-proxy.md](docs/reverse-proxy.md) for Caddy and nginx HTTPS configs.
 
 To start it automatically with Windows instead, put a shortcut to `start-webwatch.bat` in `shell:startup` (press Win+R and type `shell:startup`).
 
