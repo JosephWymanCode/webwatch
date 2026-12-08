@@ -20,7 +20,7 @@
     "loadtest": "npx tsx --disable-warning=ExperimentalWarning server/scripts/loadtest.ts"
   },
   "devDependencies": {
-    "concurrently": "^9.2.0"
+    "concurrently": "^10.1.0"
   },
   "allowScripts": {
     "esbuild@0.28.2": true
