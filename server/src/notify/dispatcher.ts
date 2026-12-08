@@ -12,16 +12,24 @@ interface Rule {
   tag?: string | null;
 }
 
+/** SQLite allows at most 32,766 "?" values in one query, so big batches are read in chunks. */
+const CHUNK = 10_000;
+
 export function loadEvents(ids: number[]): NotifyEvent[] {
-  if (!ids.length) return [];
-  const rows = getDb()
-    .prepare(
-      `SELECT e.*, s.name AS site_name, s.url AS site_url, s.tags AS site_tags, p.currency, p.url AS product_url, p.image AS product_image
-       FROM change_events e JOIN sites s ON s.id = e.site_id LEFT JOIN products p ON p.id = e.product_id
-       WHERE e.id IN (${ids.map(() => "?").join(",")}) ORDER BY e.id`,
-    )
-    .all(...ids) as Row[];
-  return rows.map(toNotifyEvent);
+  const rows: Row[] = [];
+  for (let i = 0; i < ids.length; i += CHUNK) {
+    const part = ids.slice(i, i + CHUNK);
+    rows.push(
+      ...(getDb()
+        .prepare(
+          `SELECT e.*, s.name AS site_name, s.url AS site_url, s.tags AS site_tags, p.currency, p.url AS product_url, p.image AS product_image
+           FROM change_events e JOIN sites s ON s.id = e.site_id LEFT JOIN products p ON p.id = e.product_id
+           WHERE e.id IN (${part.map(() => "?").join(",")})`,
+        )
+        .all(...part) as Row[]),
+    );
+  }
+  return rows.sort((a, b) => a.id - b.id).map(toNotifyEvent);
 }
 
 export function toNotifyEvent(r: Row): NotifyEvent {
@@ -135,7 +143,8 @@ export async function flushDigests(now = Date.now()) {
     const events = loadEvents(rows.map((r) => r.event_id));
     const ok = events.length ? await sendTo(ch, events) : true;
     if (ok) {
-      db.prepare(`DELETE FROM notification_queue WHERE id IN (${rows.map(() => "?").join(",")})`).run(...rows.map((r) => r.id));
+      db.prepare("DELETE FROM notification_queue WHERE channel_id = ? AND id <= ?").run(ch.id, rows.reduce((m, r) => Math.max(m, r.id), 0));
+      // rows queued while sending have higher ids and stay for the next flush
       lastFlushAttempt.delete(ch.id);
     }
   }

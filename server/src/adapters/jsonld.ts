@@ -139,13 +139,13 @@ export const jsonLdAdapter: Adapter = {
           const p = { ...found[0], url: found[0].url ?? link };
           products.push(p);
           hints?.onProducts?.([p]);
-        }
+        } else failures++; // loaded but no product data (e.g. a bot-check page): don't let it count as removed
       } catch {
         failures++;
       }
     }
     if (failures) {
-      warnings.push(`${failures} product page(s) failed to load.`);
+      warnings.push(`${failures} product page(s) failed to load or showed no product data.`);
       complete = false;
     }
     return { products: dedupe(products), complete, warnings, estimatedTotal };

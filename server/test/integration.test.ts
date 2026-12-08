@@ -282,6 +282,29 @@ describe("backup", () => {
   });
 });
 
+describe("backup rules", () => {
+  it("a rule for one site stays a rule for that site after import, and a rule for a missing site turns its channel off", async () => {
+    const d = getDb();
+    const siteUrl = `${base}/rule-site`;
+    const siteId = Number(d.prepare("INSERT INTO sites (name, url, adapter, config, enabled) VALUES ('r', ?, 'page', '{}', 0)").run(siteUrl).lastInsertRowid);
+    const ch = Number(d.prepare("INSERT INTO notification_channels (name, type, config) VALUES ('one', 'webhook', ?)").run(JSON.stringify({ url: `${base}/rule-hook` })).lastInsertRowid);
+    d.prepare("INSERT INTO notification_rules (channel_id, site_id) VALUES (?, ?)").run(ch, siteId);
+    const exp = (await api("GET", "/api/export")).body;
+    const mine = exp.channels.find((c: any) => c.config.url === `${base}/rule-hook`);
+    expect(mine.rules[0].site_url).toBe(siteUrl);
+    d.prepare("DELETE FROM notification_channels WHERE id = ?").run(ch);
+
+    const gone = { ...mine, config: { url: `${base}/gone-hook` }, rules: [{ ...mine.rules[0], site_url: `${base}/not-here` }] };
+    expect((await api("POST", "/api/import", { app: "webwatch", channels: [mine, gone] })).body).toMatchObject({ channels: 2 });
+    const rule = (url: string) =>
+      d.prepare("SELECT c.enabled, r.site_id FROM notification_channels c LEFT JOIN notification_rules r ON r.channel_id = c.id WHERE c.config LIKE ?").get(`%${url}%`) as Row;
+    expect(rule("/rule-hook")).toMatchObject({ enabled: 1, site_id: siteId });
+    expect(rule("/gone-hook")).toMatchObject({ enabled: 0, site_id: null });
+    d.prepare("DELETE FROM notification_channels WHERE config LIKE '%rule-hook%' OR config LIKE '%gone-hook%'").run();
+    d.prepare("DELETE FROM sites WHERE id = ?").run(siteId);
+  });
+});
+
 describe("deleting sites", () => {
   it("turns off a channel whose rules were only for the deleted site, instead of sending it everything", async () => {
     const d = getDb();

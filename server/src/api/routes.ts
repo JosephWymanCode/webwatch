@@ -672,7 +672,11 @@ export async function registerRoutes(app: FastifyInstance) {
         ...c,
         config: parseJson(c.config, {}),
         enabled: !!c.enabled,
-        rules: (d.prepare("SELECT site_id, event_types, min_change_pct, keywords, tag FROM notification_rules WHERE channel_id = ?").all(c.id) as Row[]).map(
+        // site_url: site ids differ between installs, so imports match the site by its address
+        rules: (d.prepare(
+          `SELECT r.site_id, s.url AS site_url, r.event_types, r.min_change_pct, r.keywords, r.tag
+           FROM notification_rules r LEFT JOIN sites s ON s.id = r.site_id WHERE r.channel_id = ?`,
+        ).all(c.id) as Row[]).map(
           (r) => ({ ...r, event_types: parseJson(r.event_types, null) }),
         ),
       })),
@@ -712,6 +716,7 @@ export async function registerRoutes(app: FastifyInstance) {
         const cfg = (config ?? {}) as Record<string, unknown>;
         return `${type} ${JSON.stringify(typeof cfg === "object" ? Object.fromEntries(Object.entries(cfg).sort(([a], [b]) => a.localeCompare(b))) : cfg)}`;
       };
+      const siteIdByUrl = new Map((d.prepare("SELECT id, url FROM sites").all() as Row[]).map((r) => [r.url, r.id]));
       const haveChannels = new Set(
         (d.prepare("SELECT type, config FROM notification_channels").all() as Row[]).map((c) => channelKey(c.type, parseJson(c.config, {}))),
       );
@@ -720,11 +725,34 @@ export async function registerRoutes(app: FastifyInstance) {
         haveChannels.add(channelKey(c.type, c.config));
         const r = d.prepare("INSERT INTO notification_channels (name, type, config, enabled, digest_minutes) VALUES (?, ?, ?, ?, ?)").run(
           c.name, c.type, JSON.stringify(c.config ?? {}), c.enabled ? 1 : 0, Number(c.digest_minutes) || 0);
+        const channelId = Number(r.lastInsertRowid);
+        let skipped = 0;
+        let kept = 0;
         for (const rule of c.rules ?? []) {
-          // site ids differ between installs; imported rules apply to all sites (tags still apply)
-          d.prepare("INSERT INTO notification_rules (channel_id, site_id, event_types, min_change_pct, keywords, tag) VALUES (?, NULL, ?, ?, ?, ?)").run(
-            Number(r.lastInsertRowid), rule.event_types ? JSON.stringify(rule.event_types) : null, rule.min_change_pct ?? null, rule.keywords ?? null,
+          // A rule for one site must stay a rule for that site, never become "all sites".
+          let siteId: number | null = null;
+          if (rule.site_id != null) {
+            let url: string | undefined;
+            try {
+              url = rule.site_url ? normaliseUrl(rule.site_url) : undefined;
+            } catch {
+              /* unusable address: skipped below */
+            }
+            siteId = (url && siteIdByUrl.get(url)) ?? null;
+            if (siteId == null) {
+              skipped++;
+              continue;
+            }
+          }
+          d.prepare("INSERT INTO notification_rules (channel_id, site_id, event_types, min_change_pct, keywords, tag) VALUES (?, ?, ?, ?, ?, ?)").run(
+            channelId, siteId, rule.event_types ? JSON.stringify(rule.event_types) : null, rule.min_change_pct ?? null, rule.keywords ?? null,
             rule.tag ?? null);
+          kept++;
+        }
+        // Like deleting sites: a channel without rules gets every alert, so turn it off instead.
+        if (skipped && !kept) {
+          d.prepare("UPDATE notification_channels SET enabled = 0, last_error = ? WHERE id = ?").run(
+            "Turned off: its rules were for sites that aren't in this install. Add a rule or turn it back on.", channelId);
         }
         channels++;
       }

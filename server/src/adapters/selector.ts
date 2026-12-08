@@ -82,6 +82,8 @@ export const selectorAdapter: Adapter = {
       const batch = extractWithSelectors(html, pageUrl, c);
       products.push(...batch);
       if (batch.length) hints?.onProducts?.(batch);
+      // A later page with no products is likely blocked or broken: what it held must not count as removed.
+      if (page > 0 && !batch.length) complete = false;
       const next: string | undefined = c.nextPageSelector
         ? absUrl(cheerio.load(html)(c.nextPageSelector).first().attr("href"), pageUrl)
         : undefined;
