@@ -11,7 +11,7 @@
     "check": "tsx --disable-warning=ExperimentalWarning src/cli.ts"
   },
   "dependencies": {
-    "@fastify/static": "^10.1.11",
+    "@fastify/static": "^11.0.0",
     "cheerio": "^1.2.0",
     "diff": "^9.0.0",
     "domhandler": "^5.0.3",
