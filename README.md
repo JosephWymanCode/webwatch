@@ -90,6 +90,8 @@ WebWatch only checks while it's running. To keep it going around the clock, run 
 docker compose up -d --build     # dashboard on http://<that-machine>:8000
 ```
 
+To expose the dashboard over HTTPS instead of raw HTTP, see [docs/reverse-proxy.md](docs/reverse-proxy.md) for Caddy and nginx examples — set `WEBWATCH_TRUST_PROXY` to the number of proxies in front of WebWatch.
+
 Data lives in `./data` (SQLite database and snapshots). Back it up by copying that folder, or use **Settings → Export settings**.
 
 **No always-on machine?** Oracle Cloud's Always Free tier gives you a free Arm VM that runs WebWatch around the clock, with HTTPS and a password. See [deploy/oracle/README.md](deploy/oracle/README.md).
