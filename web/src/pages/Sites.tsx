@@ -5,7 +5,7 @@ import { ListPlus, Plus, X } from "lucide-react";
 import { api, Site } from "../lib/api";
 import { PageHeader } from "../components/Layout";
 import { ErrorNote, Loading, SiteStatus } from "../components/bits";
-import { ADAPTER_LABEL, hostOf, interval, timeAgo } from "../lib/format";
+import { ADAPTER_LABEL, dateTime, hostOf, interval, timeAgo } from "../lib/format";
 import { INTERVALS } from "./AddSite";
 
 type Filter = "all" | "problems" | "paused" | "unseen" | "running";
@@ -260,6 +260,9 @@ export function Sites() {
                   <div className="sm:w-56 sm:text-right">
                     <SiteStatus site={s} />
                     <div className="text-xs text-muted">Last change {timeAgo(s.last_change_at)}</div>
+                    <div className="text-xs text-muted" title={s.last_checked_at ? dateTime(s.last_checked_at) : undefined}>
+                      Checked {timeAgo(s.last_checked_at)}
+                    </div>
                   </div>
                 </Link>
               </div>
