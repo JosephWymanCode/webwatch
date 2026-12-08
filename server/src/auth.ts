@@ -15,7 +15,7 @@ const digest = (s: string) => createHash("sha256").update(s).digest();
  * Served without a password. Browsers fetch the app manifest and its icons without credentials, and "Add to Home
  * Screen" (which iPhone push needs) fails if they're refused. None of them hold user data.
  */
-export const PUBLIC_PATHS = new Set(["/manifest.webmanifest", "/icon-256.png", "/favicon.svg"]);
+export const PUBLIC_PATHS = new Set(["/manifest.webmanifest", "/icon-256.png", "/favicon.svg", "/healthz"]);
 
 /** The password part of a Basic Authorization header, or null when there isn't one. */
 export function passwordFrom(header: string | undefined): string | null {
@@ -35,6 +35,18 @@ export function trustHops(hops: number): false | ((addr: string, i: number) => b
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 export const isLoopback = (host: string) => LOOPBACK.has(host.toLowerCase());
+
+/**
+ * Why WebWatch must not start, or null. Listening beyond localhost with no password would hand the dashboard (and
+ * the notification channels' secrets) to anyone who can reach the port, so it is refused unless explicitly allowed.
+ */
+export function openBindError(host: string, password: string, allowNoPassword: boolean): string | null {
+  if (password || allowNoPassword || isLoopback(host)) return null;
+  return (
+    `WebWatch is set to listen on ${host} with no password, so anyone who can reach it could use it. ` +
+    "Set WEBWATCH_PASSWORD, or set WEBWATCH_ALLOW_NO_PASSWORD=1 if only you can reach this port."
+  );
+}
 
 /**
  * Without a password on localhost, refuse requests addressed to any other host name. This blocks DNS rebinding:

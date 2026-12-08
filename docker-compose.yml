@@ -9,5 +9,7 @@ services:
       - ./data:/data
     environment:
       - TZ=America/New_York
-      # Required if anyone else on your network can reach port 8000:
-      # - WEBWATCH_PASSWORD=change-me
+      # Required, since anyone who can reach port 8000 could otherwise use WebWatch. Put it in a .env file next to
+      # this one (WEBWATCH_PASSWORD=...). On a network only you use, you can instead replace this line with
+      # WEBWATCH_ALLOW_NO_PASSWORD=1.
+      - WEBWATCH_PASSWORD=${WEBWATCH_PASSWORD:?Set WEBWATCH_PASSWORD in a .env file next to docker-compose.yml}

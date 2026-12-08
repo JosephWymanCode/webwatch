@@ -4,6 +4,13 @@ import { buildApp } from "./app.js";
 import { startScheduler, stopScheduler } from "./engine/scheduler.js";
 import { closeBrowser } from "./fetch/browser.js";
 import { log } from "./log.js";
+import { openBindError } from "./auth.js";
+
+const refusal = openBindError(config.host, config.password, config.allowNoPassword);
+if (refusal) {
+  log.error(refusal);
+  process.exit(1);
+}
 
 ensureDataDirs();
 setDb(openDb(paths.db));

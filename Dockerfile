@@ -21,4 +21,6 @@ COPY --from=build /app /app
 RUN if [ "$WITH_BROWSER" = "true" ]; then npx -w server playwright install --with-deps chromium && rm -rf /var/lib/apt/lists/*; fi
 VOLUME ["/data"]
 EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.WEBWATCH_PORT||8000)+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
 CMD ["node", "--disable-warning=ExperimentalWarning", "server/dist/main.js"]
