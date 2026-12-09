@@ -7,6 +7,7 @@ import { isLoopback, registerAuth, registerHostCheck, trustHops } from "./auth.j
 import { registerRoutes } from "./api/routes.js";
 import { registerPickerRoutes } from "./api/picker.js";
 import { registerCategoryRoutes } from "./api/categories.js";
+import { registerHistoryCsvRoutes } from "./api/history-csv.js";
 import { getDb } from "./db/index.js";
 
 export async function buildApp() {
@@ -34,6 +35,7 @@ export async function buildApp() {
   await registerRoutes(app);
   await registerPickerRoutes(app);
   await registerCategoryRoutes(app);
+  await registerHistoryCsvRoutes(app);
 
   fs.mkdirSync(paths.snapshots, { recursive: true });
   await app.register(fastifyStatic, { root: paths.snapshots, prefix: "/snapshots/", decorateReply: false });
@@ -56,5 +58,6 @@ export async function buildApp() {
         .send("<h1>WebWatch API is running</h1><p>The dashboard has not been built yet. Run <code>npm run build</code>, or use <code>npm run dev</code> and open http://localhost:5173.</p>"),
     );
   }
+
   return app;
 }
