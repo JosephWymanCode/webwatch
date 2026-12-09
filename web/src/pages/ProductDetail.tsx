@@ -1,6 +1,6 @@
 import { Link, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink } from "lucide-react";
+import { Download, ExternalLink } from "lucide-react";
 import { api, ProductDetail as ProductDetailT } from "../lib/api";
 import { EventList } from "../components/EventItem";
 import { PriceChart } from "../components/PriceChart";
@@ -73,7 +73,12 @@ export function ProductDetail() {
       </div>
 
       <section className="panel mb-6 p-5">
-        <h2 className="mb-4 text-lg font-bold">Price history{p.variants && " by option"}</h2>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="text-lg font-bold">Price history{p.variants && " by option"}</h2>
+          <a className="btn" href={`/api/products/${id}/history.csv`} download>
+            <Download size={15} /> Export CSV
+          </a>
+        </div>
         {p.variants ? <VariantChart variants={p.variants} currency={p.currency} /> : <PriceChart product={p} />}
       </section>
 
