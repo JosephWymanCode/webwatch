@@ -1,7 +1,7 @@
 import * as cheerio from "cheerio";
 import type { Adapter } from "./types.js";
 import type { ProductSnapshot } from "../types.js";
-import { absUrl, cleanText, numberOrNull, parsePrice } from "./util.js";
+import { absUrl, cleanText, dedupe, numberOrNull, parsePrice } from "./util.js";
 
 export interface SelectorConfig {
   itemSelector: string;
@@ -90,6 +90,6 @@ export const selectorAdapter: Adapter = {
       pageUrl = next && !visited.has(next) ? next : undefined;
       if (pageUrl && page === maxPages - 1) complete = false;
     }
-    return { products, complete };
+    return { products: dedupe(products), complete };
   },
 };

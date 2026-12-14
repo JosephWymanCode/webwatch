@@ -64,12 +64,16 @@ export function registerAuth(app: FastifyInstance, password: string, now: () => 
   /** Wrong-password counts per client address; the window starts at the first failure. */
   const failures = new Map<string, { count: number; since: number }>();
 
+  // One IPv6 connection usually owns a whole /64, so count failures per /64, not per address.
+  const keyOf = (ip: string) => (ip.includes(":") ? ip.toLowerCase().split(":").slice(0, 4).join(":") : ip);
+
   app.addHook("onRequest", async (req, reply) => {
     if (req.method === "GET" && PUBLIC_PATHS.has(req.url)) return;
     const t = now();
-    let f = failures.get(req.ip);
+    const key = keyOf(req.ip);
+    let f = failures.get(key);
     if (f && t - f.since >= LOCKOUT_MS) {
-      failures.delete(req.ip);
+      failures.delete(key);
       f = undefined;
     }
     if (f && f.count >= MAX_FAILURES) {
@@ -78,15 +82,19 @@ export function registerAuth(app: FastifyInstance, password: string, now: () => 
     }
     const given = passwordFrom(req.headers.authorization);
     if (given !== null && timingSafeEqual(digest(given), want)) {
-      failures.delete(req.ip);
+      failures.delete(key);
       return;
     }
     // A request without credentials is just the browser asking which login to show; only wrong passwords count.
     if (given !== null) {
       if (f) f.count++;
       else {
-        if (failures.size > 10_000) failures.clear(); // bound memory if many addresses try
-        failures.set(req.ip, { count: 1, since: t });
+        if (failures.size >= 10_000) {
+          for (const [k, v] of failures) if (t - v.since >= LOCKOUT_MS) failures.delete(k);
+          // Never clear live lockouts to make room: that would let a flood of addresses erase them.
+          if (failures.size >= 10_000) return reply.header("Retry-After", "60").status(429).send("Too many wrong passwords. Try again later.");
+        }
+        failures.set(key, { count: 1, since: t });
       }
     }
     return reply.header("WWW-Authenticate", 'Basic realm="WebWatch"').status(401).send("Authentication required");
