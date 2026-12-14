@@ -70,7 +70,23 @@ export async function tick() {
     } catch (e) {
       log.error("Cleanup failed", e);
     }
+    try {
+      backupDb();
+    } catch (e) {
+      log.error("Backup failed", e);
+    }
   }
+}
+
+/** Save a consistent copy of the database once a day and keep the newest `keep`. File databases only. */
+export function backupDb(dir = path.join(path.dirname(paths.db), "backups"), keep = 7, day = new Date().toISOString().slice(0, 10)) {
+  const db = getDb();
+  if (!(db.prepare("PRAGMA database_list").all() as Row[]).some((r) => r.name === "main" && r.file)) return;
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `webwatch-${day}.db`);
+  if (!fs.existsSync(file)) db.exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`);
+  const all = fs.readdirSync(dir).filter((n) => /^webwatch-\d{4}-\d{2}-\d{2}\.db$/.test(n)).sort();
+  for (const old of all.slice(0, Math.max(0, all.length - keep))) fs.rmSync(path.join(dir, old), { force: true });
 }
 
 /** Ask for checks soon, spread out so a batch doesn't hit everything at the same moment. */

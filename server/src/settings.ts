@@ -28,6 +28,16 @@ export const defaultSettings: Settings = {
   maxEventsPerMessage: 8,
 };
 
+/** Upper limits, so a typo can't break cleanup (invalid date) or hammer stores and the browser. */
+const MAX: Partial<Record<keyof Settings, number>> = {
+  defaultIntervalMinutes: 525_600,
+  minIntervalMinutes: 525_600,
+  retentionDays: 3650,
+  maxConcurrentChecks: 16,
+  requestDelayMs: 60_000,
+  maxEventsPerMessage: 50,
+};
+
 export function getSettings(): Settings {
   const rows = getDb().prepare("SELECT key, value FROM settings").all() as Row[];
   const s: any = { ...defaultSettings };
@@ -53,7 +63,7 @@ export function updateSettings(patch: Partial<Settings>): Settings {
     const def = (defaultSettings as any)[k];
     if (typeof v !== typeof def) continue;
     // 0 would stop all checks or delete all history; only the request delay may be 0.
-    stmt.run(k, JSON.stringify(typeof v === "number" ? Math.max(k === "requestDelayMs" ? 0 : 1, v) : v));
+    stmt.run(k, JSON.stringify(typeof v === "number" ? Math.min(MAX[k as keyof Settings] ?? Infinity, Math.max(k === "requestDelayMs" ? 0 : 1, v)) : v));
   }
   return getSettings();
 }
