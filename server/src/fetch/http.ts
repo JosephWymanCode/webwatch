@@ -132,10 +132,7 @@ async function readCapped(res: Response, url: string): Promise<string> {
   let n = 0;
   for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
     n += chunk.length;
-    if (n > MAX_BYTES) {
-      await res.body.cancel();
-      throw tooBig();
-    }
+    if (n > MAX_BYTES) throw tooBig(); // leaving the loop cancels the stream
     out += dec.decode(chunk, { stream: true });
   }
   return out + dec.decode();
