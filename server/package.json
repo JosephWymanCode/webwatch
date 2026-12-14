@@ -17,13 +17,13 @@
     "domhandler": "^6.0.1",
     "fastify": "^5.12.8",
     "node-notifier": "^12.1.0",
-    "nodemailer": "^10.6.3",
-    "playwright": "^1.65.2",
+    "nodemailer": "^10.6.6",
+    "playwright": "^1.66.0",
     "robots-parser": "^3.1.2",
     "web-push": "^4.0.0"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/node-notifier": "^8.0.5",
     "@types/nodemailer": "^8.0.2",
     "@types/web-push": "^3.6.4",
