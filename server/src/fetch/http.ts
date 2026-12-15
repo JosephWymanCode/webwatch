@@ -117,17 +117,38 @@ function readableError(e: unknown, host: string): Error {
   return e instanceof Error ? e : new FetchError(String(e));
 }
 
+const MAX_BYTES = 20 * 1024 * 1024;
+
+/** Read a body but give up past MAX_BYTES, so one huge or endless response can't exhaust memory. */
+async function readCapped(res: Response, url: string): Promise<string> {
+  const tooBig = () => new FetchError(`Response from ${new URL(url).host} is too large (over 20 MB)`);
+  if (Number(res.headers.get("content-length")) > MAX_BYTES) {
+    await res.body?.cancel();
+    throw tooBig();
+  }
+  if (!res.body) return "";
+  const dec = new TextDecoder();
+  let out = "";
+  let n = 0;
+  for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+    n += chunk.length;
+    if (n > MAX_BYTES) throw tooBig(); // leaving the loop cancels the stream
+    out += dec.decode(chunk, { stream: true });
+  }
+  return out + dec.decode();
+}
+
 export async function fetchText(url: string, opts: FetchOpts & { allow404: true }): Promise<string | null>;
 export async function fetchText(url: string, opts?: FetchOpts): Promise<string>;
 export async function fetchText(url: string, opts: FetchOpts = {}): Promise<string | null> {
   const res = await rawFetch(url, opts);
-  return res ? await res.text() : null;
+  return res ? await readCapped(res, url) : null;
 }
 
 export async function fetchJson<T = any>(url: string, opts: FetchOpts = {}): Promise<T | null> {
   const res = await rawFetch(url, { accept: "application/json", ...opts });
   if (!res) return null;
-  const text = await res.text();
+  const text = await readCapped(res, url);
   try {
     return JSON.parse(text) as T;
   } catch {

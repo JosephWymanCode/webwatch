@@ -1,4 +1,5 @@
 import { getDb, parseJson, Row } from "../db/index.js";
+import { parseTags } from "../notify/dispatcher.js";
 import type { SiteRow } from "../types.js";
 
 export function toSite(r: Row): SiteRow {
@@ -8,7 +9,7 @@ export function toSite(r: Row): SiteRow {
     enabled: !!r.enabled,
     baseline_done: !!r.baseline_done,
     auto_watch_new: r.auto_watch_new == null ? true : !!r.auto_watch_new,
-    tags: String(r.tags ?? "").split(",").map((x) => x.trim()).filter(Boolean),
+    tags: parseTags(r.tags),
   };
 }
 

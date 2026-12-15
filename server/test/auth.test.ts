@@ -77,4 +77,18 @@ describe("no password on localhost", () => {
     expect(await status("evil.example:8000")).toBe(403);
     expect(await status("localhost.evil.example")).toBe(403);
   });
+
+});
+
+describe("ipv6 lockout", () => {
+  it("counts IPv6 failures per /64, so rotating the last 64 bits doesn't reset the limit", async () => {
+    const clock = { t: 0 };
+    const app = makeApp(clock);
+    const bad = { authorization: basic("x", "nope") };
+    for (let i = 0; i < MAX_FAILURES; i++) {
+      await app.inject({ url: "/api/x", headers: bad, remoteAddress: `2001:db8:1:2::${i + 1}` });
+    }
+    const r = await app.inject({ url: "/api/x", headers: bad, remoteAddress: "2001:db8:1:2:aaaa::9" });
+    expect(r.statusCode).toBe(429);
+  });
 });

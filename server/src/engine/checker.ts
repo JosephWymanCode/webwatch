@@ -134,13 +134,13 @@ export function applyProductScan(
     const diff = diffProducts(known, scan.products, { complete: scan.complete, baseline: !site.baseline_done, scopeChanged: opts.scopeChanged });
 
     const insertProduct = db.prepare(
-      `INSERT INTO products (site_id, external_id, title, url, image, currency, price, compare_at_price, available, quantity, variants,
+      `INSERT INTO products (site_id, external_id, title, url, image, currency, price, compare_at_price, available, quantity,
          first_seen_at, last_seen_at, watched, product_type, tags)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const updateProduct = db.prepare(
       `UPDATE products SET title = ?, url = ?, image = ?, currency = ?, price = ?, compare_at_price = ?, available = ?, quantity = ?,
-         variants = ?, last_seen_at = ?, removed_at = NULL, out_of_scope_at = NULL, missing_count = 0, product_type = ?, tags = ? WHERE id = ?`,
+         last_seen_at = ?, removed_at = NULL, out_of_scope_at = NULL, missing_count = 0, product_type = ?, tags = ? WHERE id = ?`,
     );
     const insertState = db.prepare("INSERT INTO product_states (product_id, at, price, available, quantity) VALUES (?, ?, ?, ?, ?)");
 
@@ -151,18 +151,17 @@ export function applyProductScan(
     const watchNew = !site.baseline_done || site.auto_watch_new ? 1 : 0;
     for (const p of scan.products) {
       const k = idByExt.get(p.externalId);
-      const variants = p.variants ? JSON.stringify(p.variants) : null;
       const tags = p.tags?.length ? p.tags.join(", ") : null;
       if (!k) {
         const r = insertProduct.run(site.id, p.externalId, p.title, p.url ?? null, p.image ?? null, p.currency ?? null, p.price,
-          p.compareAtPrice ?? null, b(p.available), p.quantity, variants, at, at, watchOnly ? (watchOnly.has(p.externalId) ? 1 : 0) : watchNew, p.productType ?? null, tags);
+          p.compareAtPrice ?? null, b(p.available), p.quantity, at, at, watchOnly ? (watchOnly.has(p.externalId) ? 1 : 0) : watchNew, p.productType ?? null, tags);
         const id = Number(r.lastInsertRowid);
         idByExt.set(p.externalId, { id } as KnownProduct);
         insertState.run(id, at, p.price, b(p.available), p.quantity);
         newProductIds.set(id, p);
       } else {
         updateProduct.run(p.title, p.url ?? null, p.image ?? null, p.currency ?? null, p.price, p.compareAtPrice ?? null,
-          b(p.available), p.quantity, variants, at, p.productType ?? null, tags, k.id);
+          b(p.available), p.quantity, at, p.productType ?? null, tags, k.id);
         // Only record history when something changed — keeps the table small.
         if (k.price !== p.price || k.available !== p.available || k.quantity !== p.quantity || k.removedAt) {
           insertState.run(k.id, at, p.price, b(p.available), p.quantity);
