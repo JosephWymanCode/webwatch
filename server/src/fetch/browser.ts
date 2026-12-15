@@ -32,10 +32,13 @@ export async function getBrowser(): Promise<Browser> {
   if (!browserPromise) {
     const { chromium } = await import("playwright");
     // Forget a failed launch so the next check tries again instead of failing until restart.
-    browserPromise = chromium.launch({ headless: true }).catch((e) => {
+    const launching: Promise<Browser> = chromium.launch({ headless: true }).catch((e) => {
       browserPromise = null;
       throw e;
     });
+    browserPromise = launching;
+    // A crashed browser must not stay cached, or every render fails until an idle minute lets it be replaced.
+    void launching.then((b) => b.on("disconnected", () => { if (browserPromise === launching) browserPromise = null; }), () => undefined);
   }
   // Close the browser after 2 idle minutes to save memory (unless something holds it open).
   scheduleIdleClose();

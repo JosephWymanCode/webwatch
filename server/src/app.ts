@@ -21,6 +21,13 @@ export async function buildApp() {
   if (config.password) registerAuth(app, config.password);
   else if (isLoopback(config.host)) registerHostCheck(app);
 
+  // A page on another site must not be able to trigger actions (body-less POSTs like "check now" need no preflight).
+  app.addHook("onRequest", async (req, reply) => {
+    if (req.method !== "GET" && req.method !== "HEAD" && req.headers["sec-fetch-site"] === "cross-site") {
+      return reply.status(403).send({ error: "Cross-site request blocked" });
+    }
+  });
+
   // For Docker/uptime checks: no password needed, and it reports nothing but whether the database answers.
   app.get("/healthz", async (_req, reply) => {
     try {

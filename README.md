@@ -93,7 +93,9 @@ docker compose up -d --build     # dashboard on http://<that-machine>:8000
 
 To expose the dashboard over HTTPS instead of raw HTTP, see [docs/reverse-proxy.md](docs/reverse-proxy.md) for Caddy and nginx examples — set `WEBWATCH_TRUST_PROXY` to the number of proxies in front of WebWatch.
 
-Data lives in `./data` (SQLite database and snapshots). Back it up by copying that folder, or use **Settings → Export settings**.
+Data lives in `./data` (SQLite database and snapshots). WebWatch saves a safe copy of the database to `data/backups` once a day (the last 7 are kept). To back up, copy those files, or stop WebWatch and copy the whole folder; copying the folder while it runs can give a broken copy. **Settings → Export settings** saves sites and notification setup only, not price history.
+
+Using Docker with an existing `./data` folder from an older version? The container now runs as the `node` user (id 1000): run `sudo chown -R 1000:1000 data` once.
 
 **No always-on machine?** Oracle Cloud's Always Free tier gives you a free Arm VM that runs WebWatch around the clock, with HTTPS and a password. See [deploy/oracle/README.md](deploy/oracle/README.md).
 

@@ -18,7 +18,9 @@ ENV NODE_ENV=production \
 # Set to "false" for a smaller image without the headless browser (no screenshots / JS rendering).
 ARG WITH_BROWSER=true
 COPY --from=build /app /app
+RUN mkdir -p /data && chown node:node /data
 RUN if [ "$WITH_BROWSER" = "true" ]; then npx -w server playwright install --with-deps chromium && rm -rf /var/lib/apt/lists/*; fi
+USER node
 VOLUME ["/data"]
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
